@@ -42,6 +42,8 @@ window.__ModuleLoader__.load({
     const CSS = `
 .dshwl { font: inherit; color: inherit; --wl-line: rgba(127,127,127,.24); --wl-soft: rgba(127,127,127,.09); --wl-hover: rgba(127,127,127,.14); --wl-muted: rgba(127,127,127,.95); box-sizing: border-box; }
 .dshwl *, .dshwl *::before, .dshwl *::after { box-sizing: border-box; }
+/* 作者样式里的 display 会盖掉 [hidden] 的 UA 默认值，这里显式兜住 */
+.dshwl [hidden] { display: none !important; }
 .dshwl { padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
 .wl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .wl-headline { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; letter-spacing: .2px; }
@@ -154,9 +156,12 @@ window.__ModuleLoader__.load({
 .wl-datechip.is-overdue { background: rgba(229,100,92,.14); color: #e5645c; font-weight: 600; }
 .wl-add { display: flex; flex-direction: column; gap: 6px; }
 .wl-add input[name="title"] { width: 100%; height: 30px; box-sizing: border-box; font: inherit; font-size: 12.5px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--wl-line); background: transparent; color: inherit; }
-.wl-add input[name="title"]:focus { outline: none; border-color: rgba(77,107,254,.55); }
+.wl-add input[name="title"]:focus, .wl-add input[name="note"]:focus { outline: none; border-color: rgba(77,107,254,.55); }
+.wl-add input[name="note"] { width: 100%; height: 30px; box-sizing: border-box; font: inherit; font-size: 12px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--wl-line); background: transparent; color: inherit; }
 .wl-add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.wl-add-row .wl-btn { margin-left: auto; }
+.wl-add-row .wl-btn { margin-left: 6px; }
+.wl-addnote { margin-left: auto; flex: none; height: 30px; font: inherit; font-size: 11.5px; padding: 0 9px; border: 1px dashed var(--wl-line); border-radius: 7px; background: transparent; color: var(--wl-muted); cursor: pointer; }
+.wl-addnote:hover { background: var(--wl-hover); color: inherit; }
 .wl-add .wl-projpick { flex: none; }
 .wl-add .wl-btn { flex: none; }
 .wl-projpick { display: inline-flex; align-items: center; gap: 4px; }
@@ -758,7 +763,11 @@ window.__ModuleLoader__.load({
           + '<div class="wl-add-row">'
           + renderPrioritySeg('normal')
           + renderProjectPicker(state.filter)
+          + '<button type="button" class="wl-addnote" data-act="add-note">＋ 备注</button>'
           + '<button class="wl-btn wl-btn-primary" type="submit">添加</button>'
+          + '</div>'
+          + '<div class="wl-add-row" data-note-row hidden>'
+          + '<input name="note" maxlength="4000" placeholder="备注（可选，可留空）" autocomplete="off" />'
           + '</div>'
           + '</form>'
 
@@ -931,6 +940,20 @@ window.__ModuleLoader__.load({
           render()
           return
         }
+        // 新建表单里的「＋ 备注」：就地展开备注输入框（不重绘，保住已输入的标题）
+        if (act === 'add-note') {
+          const form = target.closest('form')
+          if (form) {
+            const row = form.querySelector('[data-note-row]')
+            if (row) {
+              row.hidden = false
+              target.hidden = true
+              const input = row.querySelector('input[name="note"]')
+              if (input) input.focus()
+            }
+          }
+          return
+        }
         if (act === 'edit') {
           state.editing = state.editing === id ? '' : id
           state.confirming = ''
@@ -1013,7 +1036,9 @@ window.__ModuleLoader__.load({
           if (!title) return
           const project = readProjectPick(form)
           const priority = readPriorityPick(form)
-          Promise.resolve(save({ title, date: todayStr(), status: 'todo', priority, project })).then(() => {
+          const noteEl = form.querySelector('input[name="note"]')
+          const note = noteEl ? String(noteEl.value || '').trim() : ''
+          Promise.resolve(save({ title, date: todayStr(), status: 'todo', priority, project, note })).then(() => {
             // 连续记录时不用再点一次输入框
             const next = root.querySelector('.wl-add input[name="title"]')
             if (next) next.focus()

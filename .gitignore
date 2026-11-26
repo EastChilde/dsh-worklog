@@ -7,6 +7,8 @@ node_modules/
 /month.png
 /view-*.html
 /view-*.png
+/_*.html
+/_*.png
 
 # 系统杂项
 .DS_Store
