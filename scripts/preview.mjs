@@ -157,6 +157,9 @@ if (process.env.WL_DAY) clickAct('day', { 'data-date': process.env.WL_DAY })
 // WL_NOTE=任务 id 时，模拟点一下那条备注（展开长备注）
 if (process.env.WL_NOTE) clickAct('note', { 'data-id': process.env.WL_NOTE })
 
+// WL_EDIT=任务 id 时，模拟点一下「编辑」，看编辑表单
+if (process.env.WL_EDIT) clickAct('edit', { 'data-id': process.env.WL_EDIT })
+
 const defaultHtml = panel.innerHTML
 
 // 再模拟点一下「管理项目」，拿到展开后的样子
