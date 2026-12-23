@@ -1,14 +1,14 @@
 // dsh-worklog 冒烟测试（不需要 DSH 宿主）：
 //   1. 服务端：假 ctx 拿到路由 → 真起一个 http server → 增删改查跑一遍（数据落在临时 DSH_HOME）
 //   2. 客户端：桩掉 window / document / react，加载 client.js，确认 apply() 能注册 4 个槽位
-// 跑法：node dsh-worklog/scripts/smoke.mjs
+// 跑法：node scripts/smoke.mjs
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import http from 'node:http'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const root = path.resolve(process.cwd())
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dshwl-'))
 process.env.DSH_HOME = tmp
 
@@ -19,7 +19,7 @@ function check(name, cond, extra) {
 }
 
 // ---------- 1. 服务端 ----------
-const plugin = (await import(pathToFileURL(path.join(root, 'dsh-worklog/lib/index.js')).href)).default
+const plugin = (await import(pathToFileURL(path.join(repoRoot, 'lib/index.js')).href)).default
 const routes = []
 const toolDefs = []
 plugin.apply({
@@ -69,6 +69,7 @@ async function call(pathname, body) {
 
 let r = await call('/dsh-worklog/state')
 check('初始为空', r.status === 200 && Array.isArray(r.json.tasks) && r.json.tasks.length === 0)
+check('state 带 apiVersion 2', r.json.apiVersion === 2)
 
 r = await call('/dsh-worklog/reload')
 check('热重载核心模块', r.status === 200 && r.json.ok === true && !!r.json.reloadedAt, r.json.reloadedAt)
@@ -81,10 +82,14 @@ check('新建任务（含 doneAt）', r.status === 200 && !!r.json.task.id && !!
 check('项目名空白归一', r.json.task.project === '供应链 改造', r.json.task.project)
 check('优先级可写入', r.json.task.priority === 'high', r.json.task.priority)
 const id = r.json.task && r.json.task.id
+const firstDoneAt = r.json.task && r.json.task.doneAt
 
 r = await call('/dsh-worklog/task', { id, status: 'doing' })
 check('改回进行中会清空 doneAt', r.status === 200 && r.json.task.status === 'doing' && r.json.task.doneAt === null)
 check('未改优先级时保留', r.json.task.priority === 'high')
+
+r = await call('/dsh-worklog/task', { id, status: 'done', doneAt: firstDoneAt })
+check('doneAt 可按撤销快照还原', r.status === 200 && r.json.task.status === 'done' && r.json.task.doneAt === firstDoneAt)
 
 r = await call('/dsh-worklog/task', { id, priority: 'urgent' })
 check('非法优先级被忽略、保留原值', r.json.task.priority === 'high', r.json.task.priority)
@@ -132,7 +137,7 @@ check('任务还在，只是没项目了', r.json.tasks.length === 1 && r.json.t
 server.close()
 
 // ---------- 1b. 程序化 API + Agent 工具 ----------
-const coreUrl = pathToFileURL(path.join(root, 'dsh-worklog/lib/core.js')).href
+const coreUrl = pathToFileURL(path.join(repoRoot, 'lib/core.js')).href
 const core = await import(coreUrl)
 const created = core.saveTask({ title: '写周报', project: '测试项目', date: '2026-10-20', priority: 'low' })
 check('saveTask 直接可用', !!created.id && created.project === '测试项目')
@@ -142,7 +147,7 @@ check('listTasks 可按优先级筛', core.listTasks({ priority: 'low' }).total 
 const summary = core.projectSummary()
 check('projectSummary 出统计', summary.length === 1 && summary[0].done === 0, JSON.stringify(summary))
 
-const toolsUrl = pathToFileURL(path.join(root, 'dsh-worklog/lib/tools.js')).href
+const toolsUrl = pathToFileURL(path.join(repoRoot, 'lib/tools.js')).href
 const { registerWorklogTools } = await import(toolsUrl)
 const registered = []
 const disposeTools = await registerWorklogTools({
@@ -203,7 +208,7 @@ globalThis.document = {
 }
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, tasks: [] }) })
 
-const source = fs.readFileSync(path.join(root, 'dsh-worklog/client/client.js'), 'utf8')
+const source = fs.readFileSync(path.join(repoRoot, 'client/client.js'), 'utf8')
 try {
   new Function('window', source)(win)
 } catch (err) {
@@ -236,7 +241,7 @@ try {
 
 check('注册了 4 个槽位', slots.length === 4, slots.join(' | '))
 check('注册的组件都是函数', components.length > 0 && components.every((c) => typeof c === 'function'))
-check('注入过一份样式', cssTags.length === 1, 'tags=' + cssTags.length)
+check('客户端不再注入全局样式（shadow root 隔离）', cssTags.length === 0, 'tags=' + cssTags.length)
 
 console.log('')
 console.log(failed === 0 ? '全部通过' : failed + ' 项失败')
