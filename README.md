@@ -16,15 +16,15 @@
 - 分类：Workflow & Automation
 - 兼容：DeepSeek Harness 0.3.x（开发环境 `0.3.0-rc.4`）
 - 许可证：MIT
-- 当前安装方式：GitHub 源码
+- NPM 包：`@eastchilde/dsh-worklog`
+- 当前安装方式：NPM
 
   ```powershell
-  dsh plugin --profile web add github:EastChilde/dsh-worklog
+  dsh plugin --profile web add @eastchilde/dsh-worklog
   ```
 
 - 权限与外部服务：数据只写本机 `tasks.json`；不联网、不收集遥测、不需要账号；Agent 工具按对话指令读写本机数据。
 - 本项目是社区插件，非 DeepSeek 官方项目。
-- NPM：npm 上已有的同名包 `dsh-worklog` 属于另一个项目，因此本项目暂未发布自己的 NPM 包，也暂不提供插件中心的一行包名安装。
 
 > 以下截图中的项目、任务、日期和数量均为**虚构示例数据**，不对应任何真实记录。
 
@@ -76,13 +76,19 @@
 
 ## 安装 / 更新
 
-### 从 GitHub 安装（当前推荐）
+### 从 NPM 安装（推荐）
+
+```powershell
+dsh plugin --profile web add @eastchilde/dsh-worklog
+```
+
+桌面端把 `web` 换成 `desktop` 即可。
+
+### 从 GitHub 源码安装
 
 ```powershell
 dsh plugin --profile web add github:EastChilde/dsh-worklog
 ```
-
-桌面端把 `web` 换成 `desktop` 即可。
 
 ### 从 Gitee 安装
 
@@ -99,7 +105,7 @@ dsh plugin --profile web add "link:D:/path/to/dsh-worklog"
 
 装完重启 DSH。更新客户端后刷新页面即可；`lib/core.js` 改动可调用 `POST /dsh-worklog/reload` 热重载（新版客户端读到旧版 core 时会自动调用一次）。
 
-卸载：`dsh plugin --profile web remove dsh-worklog`。卸载不会删除数据文件。
+卸载：`dsh plugin --profile web remove @eastchilde/dsh-worklog`。卸载不会删除数据文件。
 
 ## 在对话里用
 

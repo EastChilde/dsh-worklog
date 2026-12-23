@@ -1,6 +1,6 @@
 {
-  "name": "dsh-worklog",
-  "version": "0.4.1",
+  "name": "@eastchilde/dsh-worklog",
+  "version": "0.4.2",
   "description": "DSH 工作记录：今天 / 回顾 / 项目三视图，快速记录与撤销，任务详情，搜索筛选，月历回看，周报复制，并带 4 个 Agent 工具可让模型代记",
   "keywords": [
     "dsh",
@@ -46,5 +46,8 @@
     "url": "https://github.com/EastChilde/dsh-worklog/issues"
   },
   "author": "EastChilde",
-  "license": "MIT"
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
 }

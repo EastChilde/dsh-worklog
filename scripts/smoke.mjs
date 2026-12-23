@@ -210,6 +210,8 @@ globalThis.document = {
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, tasks: [] }) })
 
 const source = fs.readFileSync(path.join(repoRoot, 'client/client.js'), 'utf8')
+const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'))
+check('package 名与客户端模块 id 一致', pkg.name === '@eastchilde/dsh-worklog' && source.includes("id: '" + pkg.name + "'"), pkg.name)
 try {
   new Function('window', source)(win)
 } catch (err) {

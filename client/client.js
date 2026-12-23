@@ -11,7 +11,7 @@
  *   · 所有写操作仍只走 /dsh-worklog/task 等 HTTP 接口；数据文件形状不变
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-worklog',
+  id: '@eastchilde/dsh-worklog',
   factory: (require) => {
     const module = { exports: {} }
     const exports = module.exports
