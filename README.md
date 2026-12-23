@@ -7,6 +7,25 @@
 - 数据：仍然只存在本机的一个 JSON 文件，不联网、不需要账号
 - **升级兼容 v0.3 的数据**：`tasks.json` 的字段、任务 id、日期含义全部保留，不需要迁移
 
+## 市场收录
+
+> 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+>
+> This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
+
+- 分类：Workflow & Automation
+- 兼容：DeepSeek Harness 0.3.x（开发环境 `0.3.0-rc.4`）
+- 许可证：MIT
+- 当前安装方式：GitHub 源码
+
+  ```powershell
+  dsh plugin --profile web add github:EastChilde/dsh-worklog
+  ```
+
+- 权限与外部服务：数据只写本机 `tasks.json`；不联网、不收集遥测、不需要账号；Agent 工具按对话指令读写本机数据。
+- 本项目是社区插件，非 DeepSeek 官方项目。
+- NPM：npm 上已有的同名包 `dsh-worklog` 属于另一个项目，因此本项目暂未发布自己的 NPM 包，也暂不提供插件中心的一行包名安装。
+
 > 以下截图中的项目、任务、日期和数量均为**虚构示例数据**，不对应任何真实记录。
 
 ![今天](docs/today.png)
@@ -57,28 +76,30 @@
 
 ## 安装 / 更新
 
-### 从 GitHub 安装
+### 从 GitHub 安装（当前推荐）
 
 ```powershell
-dsh plugin --profile desktop add "github:EastChilde/dsh-worklog"
+dsh plugin --profile web add github:EastChilde/dsh-worklog
 ```
+
+桌面端把 `web` 换成 `desktop` 即可。
 
 ### 从 Gitee 安装
 
 ```powershell
 git clone https://gitee.com/EastChilde/dsh-worklog.git "$env:USERPROFILE\dsh-worklog"
-dsh plugin --profile desktop add "link:$env:USERPROFILE/dsh-worklog"
+dsh plugin --profile web add "link:$env:USERPROFILE/dsh-worklog"
 ```
 
 ### 本地开发时安装
 
 ```powershell
-dsh plugin --profile desktop add "link:D:/path/to/dsh-worklog"
+dsh plugin --profile web add "link:D:/path/to/dsh-worklog"
 ```
 
 装完重启 DSH。更新客户端后刷新页面即可；`lib/core.js` 改动可调用 `POST /dsh-worklog/reload` 热重载（新版客户端读到旧版 core 时会自动调用一次）。
 
-卸载：`dsh plugin --profile desktop remove dsh-worklog`。卸载不会删除数据文件。
+卸载：`dsh plugin --profile web remove dsh-worklog`。卸载不会删除数据文件。
 
 ## 在对话里用
 

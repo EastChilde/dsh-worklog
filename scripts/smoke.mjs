@@ -19,7 +19,8 @@ function check(name, cond, extra) {
 }
 
 // ---------- 1. 服务端 ----------
-const plugin = (await import(pathToFileURL(path.join(repoRoot, 'lib/index.js')).href)).default
+const plugin = await import(pathToFileURL(path.join(repoRoot, 'lib/index.js')).href)
+check('模块导出 apply(ctx)', typeof plugin.apply === 'function')
 const routes = []
 const toolDefs = []
 plugin.apply({
