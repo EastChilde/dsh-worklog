@@ -237,14 +237,23 @@ window.__ModuleLoader__.load({
           } catch (err) {}
         }
         if (epoch !== loadEpoch) return false
-        publish({
-          tasks: visibleTasksForLoad(data.tasks),
-          today: data.today || todayLocal(),
-          file: data.file || '',
-          loaded: true,
-          loading: false,
-          error: '',
-        })
+        const nextTasks = visibleTasksForLoad(data.tasks)
+        const nextToday = data.today || todayLocal()
+        const nextFile = data.file || ''
+        // Background polling must not rebuild the view when nothing changed.
+        const unchanged = snapshot.loaded && !snapshot.loading && !snapshot.error
+          && snapshot.today === nextToday && snapshot.file === nextFile
+          && JSON.stringify(snapshot.tasks) === JSON.stringify(nextTasks)
+        if (!unchanged) {
+          publish({
+            tasks: nextTasks,
+            today: nextToday,
+            file: nextFile,
+            loaded: true,
+            loading: false,
+            error: '',
+          })
+        }
         return true
       } catch (err) {
         if (epoch !== loadEpoch) return false
@@ -385,6 +394,38 @@ window.__ModuleLoader__.load({
       if (snapshot.loaded) return loadState({ quiet: true })
       ensureLoaded()
       return Promise.resolve()
+    }
+
+    const refreshGuards = new Set()
+    let refreshTimer = 0
+    let refreshInFlight = false
+
+    // Auto-refresh only when every visible worklog view is idle (no dialog, typing
+    // or in-flight save). Hidden views are ignored; one successful load updates all.
+    function autoRefreshTick() {
+      if (refreshInFlight || !refreshGuards.size) return
+      if (document.visibilityState === 'hidden') return
+      let idle = false
+      for (const guard of Array.from(refreshGuards)) {
+        const state = guard()
+        if (state === 'busy') return
+        if (state === 'idle') idle = true
+      }
+      if (!idle) return
+      refreshInFlight = true
+      Promise.resolve(ensureFreshLoad()).finally(function () { refreshInFlight = false })
+    }
+
+    function registerRefreshGuard(guard) {
+      refreshGuards.add(guard)
+      if (!refreshTimer) refreshTimer = window.setInterval(autoRefreshTick, 10000)
+      return function unregisterRefreshGuard() {
+        refreshGuards.delete(guard)
+        if (!refreshGuards.size && refreshTimer) {
+          window.clearInterval(refreshTimer)
+          refreshTimer = 0
+        }
+      }
     }
 
     // ---------------------------------------------------------------------
@@ -531,6 +572,7 @@ window.__ModuleLoader__.load({
       const initialParts = initialToday.split('-').map(Number)
       const ui = {
         view: 'today',
+        lastToday: initialToday,
         projectDetail: '',
         calYear: initialParts[0],
         calMonth: initialParts[1] - 1,
@@ -571,6 +613,22 @@ window.__ModuleLoader__.load({
 
       function today() { return snapshot.today || todayLocal() }
 
+      function syncDateRollover() {
+        const next = snapshot.today || todayLocal()
+        if (!ui.lastToday) { ui.lastToday = next; return }
+        if (ui.lastToday === next) return
+        const prev = ui.lastToday
+        ui.lastToday = next
+        if (ui.quickDate === prev) ui.quickDate = next
+        if (ui.searchDate === prev) ui.searchDate = next
+        if (ui.selectedDate === prev) {
+          ui.selectedDate = next
+          const parts = next.split('-').map(Number)
+          ui.calYear = parts[0]
+          ui.calMonth = parts[1] - 1
+        }
+      }
+
       // -------------------------------------------------------------------
       // 图标、顶栏与页面壳
       // -------------------------------------------------------------------
@@ -596,6 +654,7 @@ window.__ModuleLoader__.load({
         if (view === 'projects') ui.projectDetail = ''
         renderAll()
         try { root.scrollTo(0, 0) } catch (err) {}
+        autoRefreshTick()
       }
 
       function focusSelectorFor(el) {
@@ -704,6 +763,7 @@ window.__ModuleLoader__.load({
       }
       function renderAll() {
         if (disposed) return
+        syncDateRollover()
         updateOverlayGeometry()
         refreshContrastTokens()
         syncViewVisibility()
@@ -1977,6 +2037,20 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function autoRefreshState() {
+        if (disposed) return 'hidden'
+        if (document.visibilityState === 'hidden') return 'hidden'
+        if (!root.isConnected || root.getClientRects().length === 0) return 'hidden'
+        if (ui.detail || ui.searchOpen || ui.reportOpen || ui.manageOpen) return 'busy'
+        if (snapshot.pendingIds.size > 0 || ui.quickBusy || ui.detailSaving || ui.manageBusy) return 'busy'
+        const active = shadow.activeElement
+        if (active) {
+          const tag = active.tagName ? active.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable) return 'busy'
+        }
+        return 'idle'
+      }
+
       function init() {
         initIcons()
         root.addEventListener('click', handleClick)
@@ -1984,8 +2058,10 @@ window.__ModuleLoader__.load({
         root.addEventListener('input', handleInput)
         root.addEventListener('keydown', handleKeydown)
         const unsubscribe = subscribe(renderAllKeepFocus)
+        const unregisterRefreshGuard = registerRefreshGuard(autoRefreshState)
         let themeObserver = null
         let overlayObserver = null
+        let visibilityObserver = null
         let overlayFrame = 0
         function scheduleOverlayGeometry() {
           if (overlayFrame) return
@@ -2007,7 +2083,20 @@ window.__ModuleLoader__.load({
         } catch (err) {}
         window.addEventListener('resize', scheduleOverlayGeometry, { passive: true })
         window.addEventListener('scroll', scheduleOverlayGeometry, true)
+        const onWindowFocus = function () { autoRefreshTick() }
+        const onVisibilityChange = function () { if (document.visibilityState !== 'hidden') autoRefreshTick() }
+        window.addEventListener('focus', onWindowFocus)
+        document.addEventListener('visibilitychange', onVisibilityChange)
+        try {
+          if (typeof IntersectionObserver === 'function') {
+            visibilityObserver = new IntersectionObserver(function (entries) {
+              if (entries.some(function (entry) { return entry.isIntersecting })) autoRefreshTick()
+            }, { threshold: 0.01 })
+            visibilityObserver.observe(root)
+          }
+        } catch (err) {}
         ensureLoaded()
+        autoRefreshTick()
         renderAll()
         if (overlayMode) {
           window.setTimeout(function () {
@@ -2020,9 +2109,13 @@ window.__ModuleLoader__.load({
           if (disposed) return
           disposed = true
           window.clearTimeout(toastTimer)
+          try { unregisterRefreshGuard() } catch (err) {}
           try { if (themeObserver) themeObserver.disconnect() } catch (err) {}
           try { if (overlayObserver) overlayObserver.disconnect() } catch (err) {}
+          try { if (visibilityObserver) visibilityObserver.disconnect() } catch (err) {}
           if (overlayFrame) { try { window.cancelAnimationFrame(overlayFrame) } catch (err) {} }
+          window.removeEventListener('focus', onWindowFocus)
+          document.removeEventListener('visibilitychange', onVisibilityChange)
           window.removeEventListener('resize', scheduleOverlayGeometry)
           window.removeEventListener('scroll', scheduleOverlayGeometry, true)
           try { unsubscribe() } catch (err) {}
